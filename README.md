@@ -174,9 +174,13 @@ Two packages are produced:
 
 Branch and pull-request builds create downloadable `1.0.0-ci.<run number>` packages, without publishing them. To publish a release:
 
-1. Add an Actions secret named `NUGET_API_KEY` containing a NuGet.org API key authorized to push both package IDs. The package IDs must be available to your account.
-2. Create the `nuget` GitHub environment; configure required reviewers if releases should need approval. The API key can be a repository secret or an environment secret.
-3. Push a version tag such as `v1.0.0` or `v1.1.0-preview.1`. CI builds and tests that commit, packages both libraries with the tag version, and publishes them to NuGet.org only after the build succeeds. Re-running a release skips already published versions.
+1. Create the `nuget` GitHub environment in **Settings > Environments**. Configure required reviewers if releases should need approval, and optionally restrict deployment tags to `v*`.
+2. Add an Actions secret named `NUGET_USER` to that environment (or the repository). Its value must be your NuGet.org username/profile name, not your email address or GitHub username.
+3. On NuGet.org, open **Trusted Publishing** and add GitHub policies with **Repository Owner:** `Ellerbach`, **Repository:** `LegoBluetooth`, **Workflow File:** `ci.yml` (file name only), and **Environment:** `nuget`. Select the owner of the packages; when selecting an organization, the user named by `NUGET_USER` must be an active member. Scope the policies to `LegoBluetooth.Common` and `nanoFramework.LegoBluetooth` (use one policy per exact package ID), allowing new versions and, if needed, new packages. Existing packages must be owned by the selected owner; new package IDs must be available.
+4. If repository or organization Actions settings restrict allowed actions, allow `NuGet/login@v1`. The publish job grants `id-token: write` for OIDC; the build job keeps read-only permissions.
+5. Push a version tag such as `v1.0.0` or `v1.1.0-preview.1`. CI builds and tests that commit, packages both libraries with the tag version, and publishes them to NuGet.org only after the build succeeds. Re-running a release skips already published versions.
+
+Publishing uses [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing): `NuGet/login` exchanges the GitHub OIDC token for a short-lived API key immediately before pushing both packages. No long-lived `NUGET_API_KEY` secret is used; remove the old secret and revoke its key after verifying the first successful trusted publish. A policy pending full activation must publish within its seven-day activation window, or be reactivated before retrying.
 
 Local packaging after a Release build (Visual Studio with nanoFramework build components, .NET SDK, and `nuget.exe` on `PATH` are required):
 
