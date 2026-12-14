@@ -7,6 +7,7 @@
     <description>LEGO Bluetooth Low Energy protocol and Bluetooth transport for .NET nanoFramework.</description>
     <license type="expression">MIT</license>
     <readme>README.md</readme>
+    <icon>images\logo.png</icon>
     <projectUrl>https://github.com/Ellerbach/LegoBluetooth</projectUrl>
     <repository type="git" url="https://github.com/Ellerbach/LegoBluetooth" />
     <tags>nanoFramework LEGO Bluetooth BLE</tags>
@@ -18,5 +19,6 @@
     <file src="bin\Release\LegoBluetooth_lib.pdbx" target="lib" />
     <file src="bin\Release\LegoBluetooth_lib.pdb" target="lib" />
     <file src="..\README.md" target="" />
+    <file src="..\images\logo.png" target="images" />
   </files>
 </package>

@@ -10,12 +10,14 @@
     <Description>LEGO Bluetooth Low Energy protocol messages, devices, and hub implementations for .NET.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>images\logo.png</PackageIcon>
     <RepositoryUrl>https://github.com/Ellerbach/LegoBluetooth</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>LEGO;Bluetooth;BLE</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\images\logo.png" Pack="true" PackagePath="images\logo.png" />
   </ItemGroup>
   <Import Project="..\LegoBluetoothCommon\LegoBluetoothCommon.projitems" Label="Shared" />
 </Project>
