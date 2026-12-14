@@ -172,6 +172,8 @@ Two packages are produced:
 | `LegoBluetooth.Common` | .NET Standard 2.0 protocol, device and hub classes. |
 | `nanoFramework.LegoBluetooth` | Protocol classes and the nanoFramework Bluetooth transport, including deployment `.pe` and `.pdbx` files. |
 
+Both packages embed [images/logo.png](./images/logo.png) as their NuGet icon, using the same logo as [LegoInfrared](https://github.com/Ellerbach/LegoInfrared).
+
 Branch and pull-request builds create downloadable `1.0.0-ci.<run number>` packages, without publishing them. To publish a release:
 
 1. Create the `nuget` GitHub environment in **Settings > Environments**. Configure required reviewers if releases should need approval, and optionally restrict deployment tags to `v*`.
