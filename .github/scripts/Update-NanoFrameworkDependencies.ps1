@@ -17,6 +17,20 @@ foreach ($project in $projects) {
     [xml]$config = $configText
     $changed = $false
 
+    $targetCoreVersion = [string](($config.packages.package | Where-Object { $_.id -eq 'nanoFramework.CoreLibrary' } | Select-Object -First 1).version)
+    $corePackage = $config.packages.package | Where-Object { $_.id -eq 'nanoFramework.CoreLibrary' } | Select-Object -First 1
+    if ($corePackage) {
+        $coreId = [string]$corePackage.id
+        if (-not $latestVersions.ContainsKey($coreId)) {
+            $uri = "https://api.nuget.org/v3-flatcontainer/$($coreId.ToLowerInvariant())/index.json"
+            $response = Invoke-RestMethod -Uri $uri
+            $latestVersions[$coreId] = @($response.versions | Where-Object { $_ -notmatch '-' })
+        }
+        $coreOldVersion = [string]$corePackage.version
+        $coreNewVersion = $latestVersions[$coreId][-1]
+        if ([version]$coreNewVersion -gt [version]$coreOldVersion) { $targetCoreVersion = $coreNewVersion }
+    }
+
     foreach ($package in $config.packages.package) {
         $id = [string]$package.id
         $oldVersion = [string]$package.version
@@ -27,10 +41,17 @@ foreach ($project in $projects) {
             if ($stableVersions.Count -eq 0) {
                 throw "No stable NuGet versions found for $id."
             }
-            $latestVersions[$id] = $stableVersions[-1]
+            $latestVersions[$id] = $stableVersions
         }
 
-        $newVersion = $latestVersions[$id]
+        $versions = $latestVersions[$id]
+        if ($id -eq 'nanoFramework.Runtime.Events' -and $targetCoreVersion -and ([version]$targetCoreVersion).Major -lt 2) {
+            $versions = @($versions | Where-Object { ([version]$_).Major -lt 2 })
+            if ($versions.Count -eq 0) {
+                throw "No compatible 1.x version found for $id."
+            }
+        }
+        $newVersion = $versions[-1]
         if ([version]$newVersion -le [version]$oldVersion) {
             continue
         }

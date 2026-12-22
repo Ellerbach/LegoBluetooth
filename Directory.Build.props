@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.nfproj' and '$(MSBuildRuntimeType)' == 'Full'">
+    <!-- nanoFramework projects are unsupported by the C# Dev Kit project-data build hook. -->
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+  </PropertyGroup>
+</Project>

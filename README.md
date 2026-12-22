@@ -25,6 +25,7 @@ The solution is organized as follows:
 | **LegoBluetoothDotnet** | .NET Standard 2.0 protocol library, packaged as `LegoBluetooth.Common`. |
 | **LegoDevice** | nanoFramework application that runs the hub emulator on an ESP32. |
 | **DumpPayloads** | nanoFramework utility to scan and dump raw BLE payloads from real LEGO hubs. |
+| **Remote** | ESP32 nanoFramework BLE central with a browser-based LEGO hub remote. |
 | **DotnetLegoBluetoothTest** | .NET 8.0 unit tests (143 tests) covering all message types. |
 | **NanoLegoBluetoothTests** | nanoFramework unit test project (runs on device or emulator). |
 | **CommonLegoBluetoothTest** | Shared test project referenced by both test projects above. |
@@ -96,6 +97,41 @@ All message types from the [LEGO BLE Wireless Protocol 3.0.00](https://lego.gith
 ## Usage for .NET nanoFramework
 
 The `LegoDevice` project is the main application that runs on an ESP32 with PSRAM and BLE support.
+
+### Browser remote
+
+The `Remote` project connects to LEGO Wireless Protocol hubs and displays attached I/O ports. It provides steady, step and full-power controls for recognized motors, a color selector for hub LEDs, and a raw hexadecimal protocol console for other supported commands. Hub and port capabilities differ; the raw console does not provide automatic motor stopping.
+
+1. Use an ESP32 with PSRAM and nanoFramework firmware supporting BLE central, Wi-Fi and the internal filesystem. Configure the device's Wi-Fi credentials and automatic reconnection using the nanoFramework device tools before starting the project.
+2. Set `Remote` as the startup project and deploy it. Its root-level HTML, CSS and JavaScript files are deployed to the root of `I:` by normal content deployment; no deployment path override is needed.
+3. Open the IP address printed in the debug output in a browser on the same network. Turn on a hub, scan, and select it. **Automatic** motor controls show train controls for a detected train motor (including DUPLO) and Standard controls for other motors, even when they share a hub. You can override this with **Standard** or **Train**. In Standard steady mode, each direction click adjusts requested motor power by 10%; in step mode, each click requests a 250 ms pulse at 50% power, not a measured angle; full-power mode requests 100% in the selected direction. Train controls provide full reverse, stop, full forward and a signed power slider. The slider applies when released, and shows requested power rather than measured speed.
+
+Scan and connect additional hubs, then choose one in **Control connected hub**. The others remain connected and their motors continue running when you switch; use **Stop all motors** to stop every hub. Scanning or connecting another hub first requests a stop for all controlled motors, and leaving the page also requests a stop. Changing controls or mode, or a change to the reported motor attachments, stops the selected hub's motors; changes to other devices do not. The number of simultaneous connections depends on firmware configuration and available ESP32 memory.
+
+When Automatic or Train controls are selected and a DUPLO speaker is detected, sound buttons send brake, departure, water refill, horn and steam commands to its reported port. The first sound after speaker setup waits one second before playing; later sounds reuse the setup. Actual sounds may vary by train. These commands are based on community implementations and have not been compared with commands captured from the LEGO app. Other hubs do not gain DUPLO sounds by selecting Train controls.
+
+To update only the page resources after deploying the current application, run this from the repository root with nanoff v3, replacing `COM4` with the device's port:
+
+```powershell
+nanoff deploy file .\Remote\deploy.json serialport COM4 verbosity diag
+```
+
+The source paths in the JSON are relative to the current working directory. This replaces the page files on `I:` without flashing firmware or deploying assemblies. Check the output for errors for each file.
+If the application started before all files were present, restart the ESP32 after deploying them.
+
+The ESP32 makes a best-effort stop after a step or after two seconds without steady or full-power updates. A delayed or failed BLE write can change the pulse duration, and no stop command can reach a disconnected hub. Keep the model in a safe area. Received notifications are decoded in the browser alongside their raw bytes. Frequent DUPLO color sensor messages are sampled in the notification history to reduce traffic; the latest reading is still retained. Sensor values remain raw unless their mode and format are known; the notification buffer is bounded and the page reports missed messages.
+
+The page reports when it requests a motor stop because the page lost focus, a hub disconnected, a motor attachment changed, or a motor request failed. Motor requests time out after 1.5 seconds. The ESP32 debug output identifies slow HTTP requests, request bodies and replies, motor BLE lock waits, slow BLE writes, socket error codes and paths, and watchdog stops; a socket error can also occur if the browser closed a request before the reply.
+
+State polls receive a short response when nothing has changed, or incremental readings, properties and notifications when possible. If notifications overflow the buffer, the page reports the gap and receives the latest readings without rebuilding the whole snapshot. A hub or port layout change or an application restart triggers a full snapshot. For a slow state request, the debug output reports the response type (and the reason for a full snapshot), size, and separate state-building and reply times. Deploy both the application and page resources when updating this feature, then refresh the page.
+
+While the page is open, it requests hub details and configures readable voltage, current and DUPLO color sensors in mode 0. Voltage and current sensor readings are scaled using the hub's reported ranges, format and units; missing or unsupported data is not guessed. The hub's direct voltage property, when available, is a snapshot taken at request time. Automatic queries pause while a controlled motor is active, and can change those sensors' current input modes. Other sensor modes are not automatically decoded. Select a color and press **Set color** on a hub LED to send it to the reported port. Many hub LEDs are output-only, so the selected color is not confirmation of the current color; a reading is shown only if the hub exposes and reports a readable color mode.
+
+If connection or service discovery fails, ensure the hub is awake and not connected to another controller, then scan again. Restart the ESP32 if a previous connection attempt left its BLE stack unresponsive.
+
+If the page shows a connected hub but no devices or notifications, open `/state` on the same ESP32 address to inspect the raw connection, port and message rows. The notification sequence is cumulative across connections. A state request that times out is retried by the page; a connected state without message rows may instead indicate that BLE notifications are not reaching the ESP32.
+
+The HTTP interface has no authentication or encryption: use it only on a trusted, isolated network. Anyone on that network can send commands. The ESP32 must have enough memory for Wi-Fi and BLE to run together.
 
 ### Running the emulator
 
@@ -197,13 +233,17 @@ dotnet pack .\LegoBluetoothDotnet\LegoBluetoothDotnet.csproj --configuration Rel
 
 The nanoFramework updater uses `GITHUB_TOKEN` by default. Pull requests it creates or updates trigger CI runs that require approval from someone with write access before they start. To run CI without approval, optionally add a repository Actions secret named `DEPENDENCY_UPDATE_TOKEN`: a fine-grained personal access token with access to this repository and **Contents: read/write** and **Pull requests: read/write** permissions. Ensure repository Actions policy permits pull-request creation. The workflow can also be run manually from the Actions tab.
 
-Dependency PRs are not automatically merged. Review build results and nanoFramework firmware/native assembly compatibility before merging; major updates or new transitive dependencies may require manual migration. Package metadata is generated from the library's `packages.config`, so release dependencies stay synchronized.
+Dependency PRs are not automatically merged. Review build results and nanoFramework firmware/native assembly compatibility before merging; major updates or new transitive dependencies may require manual migration. The updater keeps `nanoFramework.Runtime.Events` on 1.x while a project uses a 1.x core library, because events 2.x requires core 2.x. Package metadata is generated from the library's `packages.config`, so release dependencies stay synchronized.
 
 Run the nanoFramework updater locally with:
 
 ```powershell
 .\.github\scripts\Update-NanoFrameworkDependencies.ps1
 ```
+
+### Visual Studio task-host errors
+
+When C# Dev Kit enables its project-data build hook, Visual Studio's MSBuild can report that the .NET Runtime Task Host could not be found for every nanoFramework project (see [dotnet/roslyn#86756](https://github.com/dotnet/roslyn/issues/86756)). These projects are not supported by that hook, so `Directory.Build.props` disables it for normal nanoFramework builds using .NET Framework MSBuild. This does not disable normal .NET project builds or explicit project-data requests. If the error persists, inspect the detailed Build output to identify the failing task and update or repair the relevant Visual Studio or C# Dev Kit installation.
 
 The decoder currently targets the out-of-support .NET 7 runtime; CI installs its SDK explicitly without changing the application's target framework.
 
