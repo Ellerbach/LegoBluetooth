@@ -243,12 +243,19 @@ namespace Remote
             }
             else if (path == "/connect")
             {
-                int index = int.Parse(body);
                 Hub hub;
                 lock (StateLock)
                 {
-                    if (index < 0 || index >= Found.Count) throw new ArgumentException("Invalid hub selection.");
-                    hub = (Hub)Found[index];
+                    Hub selected = null;
+                        foreach (Hub candidate in Found)
+                            if (candidate.Address.ToString("X") == body) { selected = candidate; break; }
+                    if (selected == null)
+                    {
+                        int index = int.Parse(body);
+                        if (index < 0 || index >= Found.Count) throw new ArgumentException("Invalid hub selection.");
+                        selected = (Hub)Found[index];
+                    }
+                    hub = selected;
                 }
                 lock (StateLock)
                 {

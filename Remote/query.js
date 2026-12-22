@@ -1,4 +1,5 @@
     let session = null, queryQueue = [], queryPending = false;
+    function resetQueryEpoch(epoch) { session = null; queryQueue = []; queryPorts.clear(); }
     const queryPorts = new Map(), readingElements = new Map();
     function enqueue(bytes, port, revision) { queryQueue.push({body:bytes.map(n => n.toString(16).padStart(2, "0")).join(" "), port, revision}); }
     function planQueries(rows, current) {
@@ -40,10 +41,22 @@
       const item = queryQueue.shift(), started = session;
       if (item.port !== undefined && (!queryPorts.has(item.port) || queryPorts.get(item.port).revision !== item.revision)) return;
       queryPending = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
       try {
-        const response = await fetch("/query", {method:"POST", headers:{"X-Lego-Remote":"1","X-Lego-Hub":String(started),"Content-Type":"text/plain"}, body:item.body});
+        const response = await fetch("/query", {method:"POST", headers:{"X-Lego-Remote":"1","X-Lego-Hub":String(started),"Content-Type":"text/plain"}, body:item.body, signal:controller.signal});
         if (response.status === 409 && session === started) queryQueue.unshift(item);
         else if (!response.ok) throw new Error(await response.text());
-      } catch (e) { error(e); }
-      finally { queryPending = false; }
+      } catch (e) {
+        if (controller.signal.aborted) error(new Error("Automatic query timed out."));
+        else error(e);
+        if (session === started) {
+          if (item.port !== undefined) {
+            const entry = queryPorts.get(item.port);
+            if (entry) entry.configured = false;
+          }
+          item.retries = (item.retries || 0) + 1;
+          if (item.retries < 3) queryQueue.push(item);
+        }
+      } finally { clearTimeout(timeout); queryPending = false; }
     }, 500);

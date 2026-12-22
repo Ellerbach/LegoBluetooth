@@ -54,6 +54,9 @@ let soundSetupStatus = "wait";
 let deferSound = false;
 let finishSound;
 let queryBusy = false;
+let deferQuery = false;
+let finishQuery;
+let failQuery;
 let deferState = false;
 let stateRequests = 0;
 let stateHeader;
@@ -125,6 +128,11 @@ function fetch(url, options) {
     return new Promise(resolve => { finishRaw = () => resolve({ ok:true, text:async () => "OK" }); });
   }
   if (queryBusy && url === "/query") return Promise.resolve({ ok:false, status:409, text:async () => "busy" });
+  if (deferQuery && url === "/query") return new Promise((resolve,reject)=>{
+    finishQuery=()=>resolve({ok:true,status:200,text:async()=> "OK"});
+    failQuery=reject;
+    if(options.signal) options.signal.addEventListener("abort",()=>reject(new Error("Request aborted")));
+  });
   if (deferCommand && url === "/motor" && options.body === deferCommand) {
     deferCommand = "";
     return new Promise((resolve, reject) => {
@@ -176,6 +184,7 @@ const heartbeat = () => intervals.find(timer => timer.delay === 600).fn();
 (async () => {
   await flush();
   assert.equal(elements.status.textContent, "Connected: Test");
+  assert.equal(elements.hubs.children[0].value, "AB", "discovered hubs keep address identity");
   assert.equal(elements.ports.children.length, 3);
   assert.equal(elements.ports.children[1].children.length, 2);
   const notifications = () => elements.notifications.children.map(item => item.textContent);
@@ -548,8 +557,12 @@ const heartbeat = () => intervals.find(timer => timer.delay === 600).fn();
 
   vm.runInContext('queryQueue = [{body:"05 00 01 06 05"}]', context);
   deferScan = true;
-  const pendingScan = vm.runInContext('action("/scan", "")', context);
+  const pendingScan = vm.runInContext('$("scan").onclick()', context);
   await flush();
+  assert.equal(elements.connect.disabled, true, "Connect is blocked until the rescan result renders");
+  const staleConnect = elements.connect.onclick;
+  await staleConnect();
+  assert.equal(calls.some(call => call[0] === "/connect"), false, "stale Connect calls are rejected during a scan");
   const requestsDuringScan = stateRequests, callsDuringScan = calls.length;
   await vm.runInContext("update()", context);
   await intervals.find(timer => timer.delay === 500).fn();
@@ -561,6 +574,24 @@ const heartbeat = () => intervals.find(timer => timer.delay === 600).fn();
   await intervals.find(timer => timer.delay === 500).fn();
   assert.equal(stateRequests, requestsDuringScan + 1, "state polling resumes after the action");
   assert.equal(calls.at(-1)[0], "/query", "telemetry resumes after the action");
+
+  deferQuery = true;
+  vm.runInContext('queryQueue = [{body:"05 00 01 06 05",retries:0}]', context);
+  await intervals.find(timer => timer.delay === 500).fn();
+  const queryTimeout = timeouts.findLast(timer => timer.delay === 3000 && !timer.cleared);
+  assert.ok(queryTimeout, "automatic queries have a bounded lifetime");
+  queryTimeout.fn();
+  await flush();
+  assert.match(elements.error.textContent, /Automatic query timed out/, "stalled automatic queries release the gate");
+  assert.equal(vm.runInContext("queryQueue.length", context), 1, "a stalled query is retried");
+  deferQuery = false;
+
+  state = "revision|epoch-one-1\nlayout|epoch-one-1\nconnected|1|Epoch hub|3\nnotifications|1\nmessage|1|05-00-99-7F\n";
+  await vm.runInContext("update()", context);
+  assert.equal(notifications().length, 1, "the first server epoch initializes notifications");
+  state = "revision|epoch-two-1\nlayout|epoch-two-1\nconnected|1|Epoch hub|3\nnotifications|1\nmessage|1|05-00-99-7F\n";
+  await vm.runInContext("update()", context);
+  assert.equal(notifications().length, 1, "a server epoch change clears and then reinitializes notifications");
 
   state = "revision|boot-a-1\nconnected|1|Train|3\nport|0|41|1|1\nnotifications|0\n";
   await vm.runInContext("update()", context);

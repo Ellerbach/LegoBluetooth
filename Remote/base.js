@@ -1,6 +1,15 @@
     const $ = id => document.getElementById(id);
     let connected = false, portKey = "", motorQueue = Promise.resolve(), lastSequence = null, actionPending = 0, remoteRevision = null;
-    let remoteLayout = null, remoteVersion = null, remoteSequence = null, remoteRows = null;
+    let remoteLayout = null, remoteVersion = null, remoteSequence = null, remoteRows = null, browserEpoch = null;
+    function resetServerEpoch(rows) {
+      const layout = rows.find(row => row[0] === "layout");
+      if (!layout) return;
+      const epoch = layout[1].slice(0, layout[1].lastIndexOf("-"));
+      if (browserEpoch !== epoch) {
+        browserEpoch = epoch; lastSequence = null; $("notifications").replaceChildren();
+        if (typeof resetQueryEpoch === "function") resetQueryEpoch(epoch);
+      }
+    }
     const validCount = value => /^\d+$/.test(value || "") && Number.isSafeInteger(Number(value));
     function rememberRevision(rows) {
       const get = name => rows.find(row => row[0] === name);

@@ -1,19 +1,18 @@
-    let renderedHub = null;
+    let renderedHub=null,scanning=false;
     const portKeys = new Map();
     function render(text) {
       const rows = text.trim().split("\n").map(row => row.split("|"));
       const current = rows.find(row => row[0] === "connected");
       if (!current) throw new Error("Invalid remote state.");
+      resetServerEpoch(rows);
       connected = current[1] === "1";
-      $("status").textContent = connected ? `Connected: ${current[2] || "LEGO hub"}` : "Not connected";
+      $("status").textContent=connected?`Connected: ${current[2]||"LEGO hub"}`:"Not connected";
       renderHub(rows);
       planQueries(rows, current);
       const connections = rows.filter(row => row[0] === "connection");
       for (const row of connections) if (row[4] !== "1") stopHub(row[1], false, `Motor control stopped: hub ${row[1]} disconnected.`);
       if (!connected && current[3]) stopHub(current[3], false, `Motor control stopped: hub ${current[3]} disconnected.`);
-      if (session !== renderedHub) {
-        lastSequence = null; $("notifications").replaceChildren();
-      }
+      if(session!==renderedHub){lastSequence=null;$("notifications").replaceChildren();}
       $("connections").replaceChildren(...connections.map(row => {
         const option = document.createElement("option");
         option.value = row[1];
@@ -26,10 +25,10 @@
       const selected = $("hubs").value;
       $("hubs").replaceChildren(...hubs.map(row => {
         const option = document.createElement("option");
-        option.value = row[1]; option.textContent = `${row[2] || "LEGO hub"} (${row[3]})`; return option;
+        option.value = row[3]; option.textContent = `${row[2] || "LEGO hub"} (${row[3]})`; return option;
       }));
-      if (hubs.some(row => row[1] === selected)) $("hubs").value = selected;
-      $("connect").disabled = !hubs.length;
+      if (hubs.some(row => row[3] === selected)) $("hubs").value = selected;
+      $("connect").disabled = !hubs.length || scanning;
       $("disconnect").disabled = !connections.some(row => row[1] === current[3]);
       $("send").disabled = !connected;
       const ports = rows.filter(row => row[0] === "port");
@@ -106,11 +105,11 @@
       renderNotifications(rows);
       rememberRevision(rows);
     }
-    let statePending = false, stateError = null, stateRevision = 0;
-    async function update() {
+    let statePending=false,stateError=null,stateRevision=0;
+    async function update(){
       if (statePending || actionPending || [...motors.values()].some(m => m.pending)) return;
       statePending = true;
-      const revision = stateRevision;
+      const revision=stateRevision;
       try {
         const text = await request("/state");
         if (revision === stateRevision) {
@@ -121,7 +120,7 @@
       } catch (e) { remoteRevision = null; error(e); stateError = $("error").textContent; }
       finally { statePending = false; }
     }
-    async function action(path, body, hub = session) {
+    async function action(path,body,hub=session) {
       const revision = ++stateRevision;
       actionPending++;
       $("error").textContent = "";
@@ -131,17 +130,17 @@
       } catch (e) { error(e); }
       finally { actionPending--; }
     }
-    async function sendRaw(body, hub = session) {
+    async function sendRaw(body,hub=session) {
       try { await request("/raw", body, hub); $("error").textContent = ""; }
       catch (e) { error(e); }
     }
-    $("scan").onclick = async () => { stopAll(); $("scan").disabled = true; await motorQueue; await action("/scan", ""); $("scan").disabled = false; };
-    $("connect").onclick = async () => { stopAll(); await motorQueue; await action("/connect", $("hubs").value); };
+    $("scan").onclick=async()=>{stopAll();scanning=true;$("scan").disabled=true;$("connect").disabled=true;await motorQueue;await action("/scan","");scanning=false;$("scan").disabled=false;$("connect").disabled=!$("hubs").children.length;};
+    $("connect").onclick=async()=>{if(scanning)return;stopAll();await motorQueue;await action("/connect",$("hubs").value);};
     $("disconnect").onclick = async () => {
       const hub = $("connections").value;
       stopHub(hub); await motorQueue; await action("/disconnect", "", hub);
     };
     $("connections").onchange = () => action("/select", $("connections").value);
-    $("stopAll").onclick = () => stopAll();
-    $("send").onclick = () => sendRaw($("raw").value.trim().replace(/\s+/g, " "));
+    $("stopAll").onclick=()=>stopAll();
+    $("send").onclick=()=>sendRaw($("raw").value.trim().replace(/\s+/g," "));
     update(); setInterval(update, 2000);
