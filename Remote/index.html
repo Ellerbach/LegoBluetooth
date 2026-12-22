@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LEGO remote</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <h1>LEGO remote</h1>
+  <p id="status">Connecting to remote...</p>
+  <p id="error" role="alert"></p>
+  <section>
+    <h2>Hubs</h2>
+    <button id="scan">Scan for hubs</button>
+    <select id="hubs" aria-label="Discovered hubs"></select>
+    <button id="connect">Connect</button>
+    <label for="connections">Control connected hub</label>
+    <select id="connections" aria-label="Connected hubs"></select>
+    <button id="disconnect">Disconnect selected hub</button>
+    <button id="stopAll">Stop all motors</button>
+    <p id="hubDetails">Connect a hub to see its details.</p>
+  </section>
+  <section>
+    <h2>Attached devices</h2>
+    <label for="controlStyle">Motor controls</label>
+    <select id="controlStyle">
+      <option value="auto">Automatic (train motors use train controls)</option>
+      <option value="standard">Standard</option>
+      <option value="train">Train</option>
+    </select>
+    <div id="modeOptions">
+      <label for="motorMode">Motor mode</label>
+      <select id="motorMode">
+        <option value="steady">Steady: adjust power on each click</option>
+        <option value="step">Step: short movement on each click</option>
+        <option value="full">Full power: 100% in the selected direction</option>
+      </select>
+    </div>
+    <p id="trainHelp" hidden>Train controls: select a power level or use full reverse, stop and full forward.</p>
+    <div id="ports">No devices reported.</div>
+    <p><small>Switching hubs does not stop their motors. Use Stop all motors to stop every connected hub. Step mode runs at 50% for about 250 ms; it does not measure rotation. Stop is best-effort and cannot work after a lost BLE connection. Keep models clear of people and obstacles.</small></p>
+  </section>
+  <section>
+    <h2>Notifications</h2>
+    <p><small>Received hub messages, newest last. Frequent DUPLO color notifications are sampled; the latest reading is still shown. Sensor values are shown as bytes when their format is unknown.</small></p>
+    <ol id="notifications"></ol>
+  </section>
+  <section>
+    <h2>Raw protocol</h2>
+    <p><small>Send complete LEGO BLE message bytes in hexadecimal, including the length byte. Raw motor commands are not covered by the motor timeout.</small></p>
+    <input id="raw" type="text" placeholder="05 00 01 01 05" aria-label="Hexadecimal message">
+    <button id="send">Send</button>
+  </section>
+  <script src="/base.js"></script>
+  <script src="/values.js"></script>
+  <script src="/query.js"></script>
+  <script src="/decode.js"></script>
+  <script src="/motor.js"></script>
+  <script src="/train.js"></script>
+  <script src="/ui.js"></script>
+</body>
+</html>

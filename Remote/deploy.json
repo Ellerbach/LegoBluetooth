@@ -1,0 +1,40 @@
+{
+  "Files": [
+    {
+      "SourceFilePath": "Remote\\index.html",
+      "DestinationFilePath": "I:\\index.html"
+    },
+    {
+      "SourceFilePath": "Remote\\style.css",
+      "DestinationFilePath": "I:\\style.css"
+    },
+    {
+      "SourceFilePath": "Remote\\base.js",
+      "DestinationFilePath": "I:\\base.js"
+    },
+    {
+      "SourceFilePath": "Remote\\values.js",
+      "DestinationFilePath": "I:\\values.js"
+    },
+    {
+      "SourceFilePath": "Remote\\query.js",
+      "DestinationFilePath": "I:\\query.js"
+    },
+    {
+      "SourceFilePath": "Remote\\decode.js",
+      "DestinationFilePath": "I:\\decode.js"
+    },
+    {
+      "SourceFilePath": "Remote\\motor.js",
+      "DestinationFilePath": "I:\\motor.js"
+    },
+    {
+      "SourceFilePath": "Remote\\train.js",
+      "DestinationFilePath": "I:\\train.js"
+    },
+    {
+      "SourceFilePath": "Remote\\ui.js",
+      "DestinationFilePath": "I:\\ui.js"
+    }
+  ]
+}

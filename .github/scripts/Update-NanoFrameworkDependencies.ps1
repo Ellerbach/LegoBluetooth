@@ -27,10 +27,18 @@ foreach ($project in $projects) {
             if ($stableVersions.Count -eq 0) {
                 throw "No stable NuGet versions found for $id."
             }
-            $latestVersions[$id] = $stableVersions[-1]
+            $latestVersions[$id] = $stableVersions
         }
 
-        $newVersion = $latestVersions[$id]
+        $versions = $latestVersions[$id]
+        $core = @($config.packages.package | Where-Object { $_.id -eq 'nanoFramework.CoreLibrary' })
+        if ($id -eq 'nanoFramework.Runtime.Events' -and $core.Count -eq 1 -and ([version]$core[0].version).Major -lt 2) {
+            $versions = @($versions | Where-Object { ([version]$_).Major -lt 2 })
+            if ($versions.Count -eq 0) {
+                throw "No compatible 1.x version found for $id."
+            }
+        }
+        $newVersion = $versions[-1]
         if ([version]$newVersion -le [version]$oldVersion) {
             continue
         }

@@ -1,0 +1,8 @@
+    body { font: 16px system-ui, sans-serif; max-width: 46rem; margin: auto; padding: 1rem; background: #f2f4f8; color: #17212f; }
+    h1 { margin-bottom: .2rem; } section { background: white; padding: 1rem; margin: 1rem 0; border-radius: .6rem; }
+    button, select, input { font: inherit; padding: .6rem; margin: .2rem; }
+    button { cursor: pointer; } button:disabled { cursor: default; }
+    .motor { border-top: 1px solid #ddd; padding: .6rem 0; } .drive { min-width: 6rem; }
+    #error { color: #a00000; white-space: pre-wrap; } code { overflow-wrap: anywhere; }
+    #notifications { max-height: 20rem; overflow: auto; padding-left: 1.5rem; }
+    input[type=text] { box-sizing: border-box; width: 100%; } small { color: #465466; }

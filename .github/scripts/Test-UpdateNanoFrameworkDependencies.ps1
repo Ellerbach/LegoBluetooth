@@ -4,10 +4,18 @@ $updater = Join-Path $PSScriptRoot 'Update-NanoFrameworkDependencies.ps1'
 
 function Invoke-RestMethod {
     param([string]$Uri)
-    if ($Uri -ne 'https://api.nuget.org/v3-flatcontainer/test.package/index.json') {
-        throw "Unexpected request: $Uri"
+    switch ($Uri) {
+        'https://api.nuget.org/v3-flatcontainer/test.package/index.json' {
+            return @{ versions = @('1.0.0', '1.2.0', '2.0.0-preview.1') }
+        }
+        'https://api.nuget.org/v3-flatcontainer/nanoframework.corelibrary/index.json' {
+            return @{ versions = @('1.17.12') }
+        }
+        'https://api.nuget.org/v3-flatcontainer/nanoframework.runtime.events/index.json' {
+            return @{ versions = @('1.11.37', '1.11.39', '2.0.1') }
+        }
+        default { throw "Unexpected request: $Uri" }
     }
-    return @{ versions = @('1.0.0', '1.2.0', '2.0.0-preview.1') }
 }
 
 try {
@@ -53,6 +61,28 @@ try {
     }
     if (-not $failed -or [System.IO.File]::ReadAllText($configPath) -ne $config) {
         throw 'A missing reference path must fail without modifying the manifest.'
+    }
+
+    [System.IO.File]::WriteAllText($configPath, $config.Replace('1.0.0', '1.2.0'))
+    [System.IO.File]::WriteAllText($projectPath, $project.Replace('1.0.0', '1.2.0'))
+    foreach ($coreVersion in @('1.17.12', '2.0.0')) {
+        $directory = Join-Path $fixture "core-$coreVersion"
+        New-Item $directory -ItemType Directory | Out-Null
+        $config = '<packages><package id="nanoFramework.CoreLibrary" version="' + $coreVersion + '" /><package id="nanoFramework.Runtime.Events" version="1.11.37" /></packages>'
+        $project = '<Project><HintPath>..\packages\nanoFramework.CoreLibrary.' + $coreVersion + '\lib\mscorlib.dll</HintPath><HintPath>..\packages\nanoFramework.Runtime.Events.1.11.37\lib\nanoFramework.Runtime.Events.dll</HintPath></Project>'
+        [System.IO.File]::WriteAllText((Join-Path $directory 'packages.config'), $config)
+        [System.IO.File]::WriteAllText((Join-Path $directory 'Test.nfproj'), $project)
+    }
+
+    & $updater -RepositoryRoot $fixture
+    foreach ($case in @(@('1.17.12', '1.11.39'), @('2.0.0', '2.0.1'))) {
+        $directory = Join-Path $fixture "core-$($case[0])"
+        [xml]$result = Get-Content (Join-Path $directory 'packages.config') -Raw
+        $events = $result.packages.package | Where-Object { $_.id -eq 'nanoFramework.Runtime.Events' }
+        $updatedProject = [System.IO.File]::ReadAllText((Join-Path $directory 'Test.nfproj'))
+        if ($events.version -ne $case[1] -or -not $updatedProject.Contains("nanoFramework.Runtime.Events.$($case[1])\")) {
+            throw "Incorrect events version for core $($case[0])."
+        }
     }
 
     Write-Host 'Dependency updater tests passed.'

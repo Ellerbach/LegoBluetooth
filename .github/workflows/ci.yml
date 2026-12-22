@@ -66,6 +66,9 @@ jobs:
       - name: Run .NET tests
         run: dotnet test DotnetLegoBluetoothTest\DotnetLegoBluetoothTest.csproj --configuration Release --no-build --logger trx --results-directory TestResults
 
+      - name: Test remote web controls
+        run: node Remote\RemoteUi.test.js
+
       - name: Test dependency updater
         run: .\.github\scripts\Test-UpdateNanoFrameworkDependencies.ps1
 
